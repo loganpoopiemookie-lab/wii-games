@@ -614,7 +614,7 @@ const SHOPIMG={bag:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAADACAYAAA
 /* ===== Wii Shop Channel ===== */
 const SHOP_BASE='https://raw.githubusercontent.com/loganpoopiemookie-lab/wii-games/main';   /* where catalog.json lives (no trailing slash); if you turn on GitHub Pages you can use 'https://loganpoopiemookie-lab.github.io/wii-games' instead */
 /* ===== version check: when a game on the SD Card is launched, compare this file with wii.html in the wii-games repo ===== */
-const WII_BUILD='2026-12-18-switch-a';   /* change this whenever you change the file, so the copy in the repo and the copy people run can be told apart even when the page is opened from a local file */
+const WII_BUILD='2026-12-18-switch-b';   /* change this whenever you change the file, so the copy in the repo and the copy people run can be told apart even when the page is opened from a local file */
 let wiiVerP=null;
 function wiiLatest(){return wiiVerP||(wiiVerP=(async()=>{   /* resolves true when the copy in the repo is NOT exactly this file */
   const r=await fetch(SHOP_BASE+'/wii.html',{cache:'no-cache'});if(!r.ok)throw new Error('no wii.html');const remote=await r.text();
@@ -624,11 +624,11 @@ function wiiLatest(){return wiiVerP||(wiiVerP=(async()=>{   /* resolves true whe
 function wiiVersionCheck(){wiiLatest().then(old=>{if(old)wiiOldWarn()}).catch(()=>{wiiVerP=null})}   /* offline / no wii.html there: say nothing */
 function wiiOldWarn(){setTimeout(()=>sdAlert('Old Wii Menu',['Your on a old version of the wii menu,','if you want the best experience go to','https://github.com/loganpoopiemookie-lab/wii-games','and download the latest wii.html,','you wont lose any games or progress!'],16),700)}
 /* catalog sections: 'ch' = channels/, 'ww' = wiiware/, 'vc/<system>' = virtual-console/<system>/ */
-const SYS=[['sega-genesis','Sega Genesis','GENESIS','#26282b'],['ps1','PlayStation','PS1','#3f5fb8'],['nes','NES','NES','#c4392d'],['snes','Super NES','SNES','#7b62ad'],
+const SYS=[['sega-genesis','Sega Genesis','GENESIS','#26282b'],['nes','NES','NES','#c4392d'],['snes','Super NES','SNES','#7b62ad'],
   ['n64','Nintendo 64','N64','#2f9e5a'],['gameboy','Game Boy','GB','#7f9160'],['gameboy-color','Game Boy Color','GBC','#8f49b0'],['gameboy-advance','Game Boy Advance','GBA','#4a52c4'],['ds','Nintendo DS','DS','#5b6268'],
   /* experimental systems: tagged in the tile, and a warning pops up every time you open one (EXP_SYS) */
-  ['wii','Wii (Experimental)','WII','#4fa3d1'],['gamecube','GameCube (Experimental)','GC','#6a5acd'],['ps2','PS2 (Experimental)','PS2','#2c3e7a'],['3ds','3DS (Experimental)','3DS','#d2691e'],['switch','Switch (Experimental)','SWITCH','#e60012']];
-const EXP_SYS=['wii','gamecube','ps2','3ds','switch'];
+  ['wii','Wii (Experimental)','WII','#4fa3d1'],['gamecube','GameCube (Experimental)','GC','#6a5acd'],['3ds','3DS (Experimental)','3DS','#d2691e'],['switch','Switch (Experimental)','SWITCH','#e60012']];
+const EXP_SYS=['wii','gamecube','3ds','switch'];
 /* experimental systems only work with SharedArrayBuffer (a cross-origin isolated page = served by a server / website, never file://): without it they do nothing */
 const expOk=()=>typeof SharedArrayBuffer==='function'&&self.crossOriginIsolated===true&&location.protocol!=='file:';
 const EXP_NO=['Experimental systems need SharedArrayBuffer,','which is not available on this page.','Open the Wii Menu from a local server or a','website (not from a file://) and try again.'];
@@ -817,15 +817,15 @@ async function shGetZip(it){
    non-threaded builds on its own. */
 const EJS_BASE=SHOP_BASE+'/cores', EJS_VER='1';
 /* catalog system id -> [EmulatorJS system, default core] */
-const EJS_SYS={'ps1':['psx','pcsx_rearmed'],'n64':['n64','mupen64plus_next'],'ds':['nds','desmume2015'],'nes':['nes','fceumm'],'snes':['snes','snes9x'],
+const EJS_SYS={'n64':['n64','mupen64plus_next'],'ds':['nds','desmume2015'],'nes':['nes','fceumm'],'snes':['snes','snes9x'],
   'gameboy':['gb','gambatte'],'gameboy-color':['gb','gambatte'],'gameboy-advance':['gba','mgba'],'sega-genesis':['segaMD','genesis_plus_gx']};
 /* ROM file extensions tried (in this order) for game/game.<ext>; zip / 7z are tried last */
-const EJS_EXT={'ps1':['chd','pbp','cue','iso','img','bin','m3u'],'n64':['z64','n64','v64'],'ds':['nds'],'nes':['nes','unf','unif'],'snes':['sfc','smc','fig','swc'],
+const EJS_EXT={'n64':['z64','n64','v64'],'ds':['nds'],'nes':['nes','unf','unif'],'snes':['sfc','smc','fig','swc'],
   'gameboy':['gb','gbc'],'gameboy-color':['gbc','gb'],'gameboy-advance':['gba'],'sega-genesis':['md','gen','smd','bin'],'gamecube':['rvz','iso','gcm'],'wii':['wbfs','rvz','iso','gcm','wad'],'3ds':['3ds','cci','cxi','3dsx','app','elf']};
 /* core -> [folders inside cores/ to look in, uses the WebGL2 ("modern") build by default] */
 const EJS_CORE={desmume2015:[['ds'],1],melonds:[['ds'],1],desmume:[['ds'],1],fceumm:[['nes'],0],nestopia:[['nes'],0],gambatte:[['gameboy','gameboy_color','gambatte'],0],
   mgba:[['gameboy_advance'],0],snes9x:[['snes'],0],bsnes:[['snes'],0],mupen64plus_next:[['n64'],1],parallel_n64:[['n64'],0],
-  pcsx_rearmed:[['ps1'],1],mednafen_psx_hw:[['ps1'],1],genesis_plus_gx:[['sega_genesis'],0],genesis_plus_gx_wide:[['sega_genesis'],0],picodrive:[['sega_genesis'],0]};
+  genesis_plus_gx:[['sega_genesis'],0],genesis_plus_gx_wide:[['sega_genesis'],0],picodrive:[['sega_genesis'],0]};
 const EJS_MODES=[['auto','Emulator: Auto','Uses threaded cores when this page is cross-origin isolated, and WebGL2 cores when your browser has WebGL2.'],
   ['nothreads','Emulator: No threads','Never uses threaded cores. Pick this if a game freezes or fails to start when hosted with SharedArrayBuffer on.'],
   ['safe','Emulator: Safe mode','No threads and the legacy (WebGL1) cores. Slowest, but works on almost any browser.']];
@@ -835,7 +835,6 @@ function ejsCaps(){let gl2=false;try{gl2=!!document.createElement('canvas').getC
 /* what to run for a title: core + threaded/modern flags (defaults = best available; an optional info.json "core"/"threads"/"webgl2" overrides) */
 function ejsPlan(sysId,cfg,ext){const S=EJS_SYS[sysId];if(!S)throw new Error('no emulator for system "'+sysId+'"');cfg=cfg||{};
   let core=cfg.core&&EJS_CORE[cfg.core]?cfg.core:S[1];
-  if(!(cfg.core&&EJS_CORE[cfg.core])&&sysId==='ps1'&&/^(chd|exe)$/i.test(ext||''))core='mednafen_psx_hw';   /* pcsx_rearmed cannot read .chd */
   const c=ejsCaps(),mode=ejsMode();
   const threads=c.sab&&mode==='auto'&&cfg.threads!==false;
   const gl2=c.gl2&&mode!=='safe'&&(cfg.webgl2!=null?!!cfg.webgl2:!!EJS_CORE[core][1]);
@@ -880,7 +879,7 @@ async function shGetRom(it){
   if(!found)return null;
   let blob=new Blob(ch),name=found.name;ch.length=0;
   if(found.gz){shSay('Unpacking…');blob=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob()}
-  if(/\.zip$/i.test(name)&&it.sysId!=='ps1'){   /* a zipped ROM: unpack it here (fast, native) instead of inside the emulator; anything odd falls back to the emulator's own unzip */
+  if(/\.zip$/i.test(name)){   /* a zipped ROM: unpack it here (fast, native) instead of inside the emulator; anything odd falls back to the emulator's own unzip */
     try{shSay('Unzipping…');const z=await shUnzip(blob,'',(EJS_EXT[it.sysId]||[]));blob=z.blob;name='game.'+z.ext}catch(e){}}
   if(gcUseNoSab(it.sysId))await gcNoSabPrepare(shSay);else if(it.sysId==='gamecube'||it.sysId==='wii')await gcPrepare(shSay,it.sysId);else if(it.sysId==='3ds')await tdsPrepare(shSay);else await ejsPrepare(it.sysId,{core:it.core,threads:it.threads,webgl2:it.webgl2},shSay,name.split('.').pop());   /* pre-fetches the core so the game starts offline */
   return{blob,name}}
