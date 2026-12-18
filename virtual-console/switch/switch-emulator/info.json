@@ -5,6 +5,6 @@
   "year": 2026,
   "players": 1,
   "points": 0,
-  "description": "A Switch emulator (Switch-Wasm by Tenshii). Highly experimental. No games are included: you bring your own game files, prod.keys and optional title keys and firmware. Everything is saved in your browser.",
+  "description": "very experimental switch emulator by logan",
   "size": 3139411
 }
