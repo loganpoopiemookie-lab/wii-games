@@ -1,6 +1,7 @@
 {
   "channels": [
-    "update-channel"
+    "update-channel",
+    "mii-editor"
   ],
   "wiiware": [
     "happy-wheels",
