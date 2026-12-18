@@ -614,7 +614,7 @@ const SHOPIMG={bag:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAADACAYAAA
 /* ===== Wii Shop Channel ===== */
 const SHOP_BASE='https://raw.githubusercontent.com/loganpoopiemookie-lab/wii-games/main';   /* where catalog.json lives (no trailing slash); if you turn on GitHub Pages you can use 'https://loganpoopiemookie-lab.github.io/wii-games' instead */
 /* ===== version check: when a game on the SD Card is launched, compare this file with wii.html in the wii-games repo ===== */
-const WII_BUILD='2026-11-23-a';   /* change this whenever you change the file, so the copy in the repo and the copy people run can be told apart even when the page is opened from a local file */
+const WII_BUILD='2026-12-18-switch-a';   /* change this whenever you change the file, so the copy in the repo and the copy people run can be told apart even when the page is opened from a local file */
 let wiiVerP=null;
 function wiiLatest(){return wiiVerP||(wiiVerP=(async()=>{   /* resolves true when the copy in the repo is NOT exactly this file */
   const r=await fetch(SHOP_BASE+'/wii.html',{cache:'no-cache'});if(!r.ok)throw new Error('no wii.html');const remote=await r.text();
@@ -636,7 +636,7 @@ const EXP_NO=['Experimental systems need SharedArrayBuffer,','which is not avail
 const gcNoSabOk=()=>typeof WebAssembly==='object'&&typeof WebAssembly.Suspending==='function'&&typeof WebAssembly.promising==='function';
 const gcUseNoSab=sid=>sid==='gamecube'&&!expOk()&&gcNoSabOk();
 const expBlocked=sid=>EXP_SYS.includes(sid)&&!expOk()&&!gcUseNoSab(sid);
-function shExpWarn(sid){if(!expOk()){if(gcUseNoSab(sid)){sdAlert('Experimental',['No SharedArrayBuffer here, so GameCube','uses the slower single-thread core','(downloaded once). Needs a recent Chrome','or Edge. Expect low speed.'],16);return}sdAlert('Experimental',EXP_NO,17);return}sdAlert('Experimental',['This is very experimental, and will not run if','opened from a file:// dont even try, we cant','guarantee much support but most games do run,','and you will likely have to import your own roms','as these are more storage, and way less legal','than roms for stuff like nes or older consoles'],16)}
+function shExpWarn(sid){if(!expOk()){if(gcUseNoSab(sid)){sdAlert('Experimental',['No SharedArrayBuffer here, so GameCube','uses the slower single-thread core','(downloaded once). Needs a recent Chrome','or Edge. Expect low speed.'],16);return}sdAlert('Experimental',EXP_NO,17);return}if(sid==='switch'){sdAlert('Experimental',['This is highly experimental, and you cannot','download any switch games, you must provide','your own game files, keys, titles, and','firmware, nintendo lawyers will destroy us.'],16);return}sdAlert('Experimental',['This is very experimental, and will not run if','opened from a file:// dont even try, we cant','guarantee much support but most games do run,','and you will likely have to import your own roms','as these are more storage, and way less legal','than roms for stuff like nes or older consoles'],16)}
 const SHOP_CATALOG={};let shCatP=null;
 const shJ=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
 const shSysAll=()=>SYS.concat(Object.keys(SHOP_CATALOG).filter(k=>k.startsWith('vc/')&&!SYS.some(y=>'vc/'+y[0]===k)).map(k=>{const n=k.slice(3);return[n,n.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),n.toUpperCase().slice(0,5),'#6b7479']}));
@@ -1126,6 +1126,7 @@ let ejsPend=null;
 addEventListener('message',e=>{const d=e.data;if(d&&d.wiiEjsReady&&ejsPend&&e.source&&e.source===ejsPend.f.contentWindow)e.source.postMessage({wiiRun:ejsPend.run},'*')});
 let shGame=null;
 async function shRun(it,from){
+  if(it.swGame){const em=(await shAll()).find(x=>x.id==='switch-emulator');if(!em){sdAlert('Switch Emulator',['Download the Switch Emulator from the','Wii Shop Channel first.'],17);return}it=Object.assign({},em,{swPlay:it.swName})}
   if(expBlocked((it.rom&&it.rom.sysId)||it.sysId)){sdAlert('Experimental',EXP_NO,17);return}
   if(from==='menu'){shOpen=true;sh.replaceChildren();sh.classList.add('on');sh.getBoundingClientRect();sh.classList.add('show')}
   if(shAud)shAud.T.forEach(x=>x.pause());
@@ -1136,10 +1137,16 @@ async function shRun(it,from){
       console.log('[wii-emulator]',P.plan.core,P.plan.file,{threads:P.plan.threads,webgl2:P.plan.gl2,isolated:P.plan.caps.sab,mode:P.plan.mode});
       ejsPend={f,run:{rom:it.blob,romName:(String(it.id||it.title||'game').replace(/[^A-Za-z0-9._-]+/g,'_')||'game')+'.'+it.rom.name.split('.').pop(),name:it.title,plan:P.plan,files:P.files,base:EJS_BASE,biosUrl:it.rom.bios||''}};
       f.srcdoc=ejsPage(br);w.appendChild(f)}catch(e){ld.textContent='Could not start this game.\n'+(e&&e.message||e)}
-  }else if(it.patched){const gb=await shShim(it.blob);if(gb.size>67108864)f.src=URL.createObjectURL(gb.slice(0,gb.size,'text/html'));else f.srcdoc=await gb.text();w.appendChild(f)}else{let h=await it.blob.text();h=/<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+br):br+h;f.srcdoc=h;w.appendChild(f)}f.addEventListener('load',()=>{f.focus();if(!hmOpen)document.body.classList.add('native')});
+  }else if(it.patched){const gb=await shShim(it.blob);if(gb.size>67108864)f.src=URL.createObjectURL(gb.slice(0,gb.size,'text/html'));else f.srcdoc=await gb.text();w.appendChild(f)}else{let h=await it.blob.text();if(it.swPlay)h=h.replace('<!--SWPLAY-->',()=>'<script>window.__SW_PLAY='+JSON.stringify(it.swPlay)+'<\/script>');h=/<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+br):br+h;f.srcdoc=h;w.appendChild(f)}f.addEventListener('load',()=>{f.focus();if(!hmOpen)document.body.classList.add('native')});
   f.addEventListener('mouseenter',()=>{if(!hmOpen)document.body.classList.add('native')});f.addEventListener('mouseleave',()=>document.body.classList.remove('native'))}
 function shGameClose(){if(!shGame)return;const g=shGame;shGame=null;g.w.remove();document.body.classList.remove('native','gaming');if(g.from==='menu')closeShop();else if(shAud)shAud.T[shAud.i].play().catch(()=>{})}
 addEventListener('message',e=>{if(e.data==='wii-home')toggleHome();else if(e.data&&e.data.wiiEjs==='started'&&hmOpen&&e.source)try{e.source.postMessage({wiiPause:true},'*')}catch(x){}});
+/* Switch Emulator: when a game boots, the emulator page sends its name + icon (read from the game's own files); it becomes a tile on the Wii Menu that starts the emulator with that game. Only the name and icon are stored, never the game. */
+addEventListener('message',async e=>{const d=e.data&&e.data.wiiSwitchGame;if(!d||!shGame)return;const fr=shGame.w.querySelector('iframe');if(!fr||e.source!==fr.contentWindow)return;
+  const name=String(d.name||'').trim().slice(0,80),m=/^data:(image\/[a-z+.-]+);base64,(.+)$/i.exec(String(d.icon||''));if(!name||!m)return;
+  const id='swgame:'+(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'game');
+  try{if((await shAll()).some(x=>x.id===id))return;const bin=atob(m[2]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const b=new Blob([u],{type:m[1]});
+    await shTx('readwrite',st=>st.put({id,title:name,blob:new Blob([]),titleBlob:b,iconBlob:b,patched:false,at:Date.now(),sysId:'switch',rom:null,swGame:true,swName:name}));await shSync()}catch(x){}});
 /* shop music = 2 songs (title jingle + shop music). A random one starts, then they just alternate in the same order forever (no more randomness) */
 function shMusic(){const T=[new Audio(SHOPSND.title),new Audio(SHOPSND.music)];T[0].volume=.7;T[1].volume=.5;
   const st={T,i:Math.random()<.5?0:1,on:true};
