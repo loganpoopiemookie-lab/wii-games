@@ -1312,6 +1312,9 @@
     ],
     "wii": [
       "new-super-mario-bros-wii"
+    ],
+    "switch": [
+      "switch-emulator"
     ]
   }
 }
