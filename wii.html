@@ -614,7 +614,7 @@ const SHOPIMG={bag:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAADACAYAAA
 /* ===== Wii Shop Channel ===== */
 const SHOP_BASE='https://raw.githubusercontent.com/loganpoopiemookie-lab/wii-games/main';   /* where catalog.json lives (no trailing slash); if you turn on GitHub Pages you can use 'https://loganpoopiemookie-lab.github.io/wii-games' instead */
 /* ===== version check: when a game on the SD Card is launched, compare this file with wii.html in the wii-games repo ===== */
-const WII_BUILD='2026-12-18-switch-c';   /* change this whenever you change the file, so the copy in the repo and the copy people run can be told apart even when the page is opened from a local file */
+const WII_BUILD='2026-12-18-switch-e';   /* change this whenever you change the file, so the copy in the repo and the copy people run can be told apart even when the page is opened from a local file */
 let wiiVerP=null;
 function wiiLatest(){return wiiVerP||(wiiVerP=(async()=>{   /* resolves true when the copy in the repo is NOT exactly this file */
   const r=await fetch(SHOP_BASE+'/wii.html',{cache:'no-cache'});if(!r.ok)throw new Error('no wii.html');const remote=await r.text();
@@ -722,7 +722,20 @@ async function shGo(pg,arg){const prevPg=shCur[0];shCur=[pg,arg];if(pg==='cat'&&
   }else if(pg==='set'){shHead(p,'Settings and Features');shBtn(p,66,76,340,62,'Export Backup','exp','tl2');shBtn(p,426,76,340,62,'Import Backup','imp','tl2');shBtn(p,66,150,340,62,'Erase All Downloads','erase','tl2');shBtn(p,426,150,340,62,'Reset Points to 3000','reset','tl2');shBtn(p,66,224,700,56,EJS_MODES.find(x=>x[0]===ejsMode())[1],'emu','tl2');shEl(p,'shmsg','left:60px;right:60px;top:290px;font-size:15px').id='gm';shFoot(p,true);
   }else if(pg==='guide'){shHead(p,'Shopping Guide');shMsg(p,'Virtual Console and WiiWare titles are downloaded straight into this browser\u2019s storage.\nOpen \u201cTitles You\u2019ve Downloaded\u201d to start or erase them.\nDownloads stay until you erase them or clear your browser data.','top:84px;font-size:16px');shFoot(p,true)}
   sh.scrollTop=0}
-const shSay=t=>{const g=document.getElementById('gm');if(g)g.textContent=t};
+let shSayPre='';
+const shSay=t=>{const g=document.getElementById('gm');if(g)g.textContent=shSayPre+t};
+/* The Switch Emulator is stored under its full shop path ('virtual-console/switch/switch-emulator'), so find it by that (or the old bare id / title), never by an exact 'switch-emulator' match. */
+const swIsEmu=x=>!!x&&x.sysId==='switch'&&!x.swGame&&!x.rom&&(x.id==='switch-emulator'||/\/switch-emulator$/.test(String(x.id))||/^switch emulator$/i.test(String(x.title||'')));
+const swFindEm=L=>(L||[]).find(swIsEmu);
+/* downloads ONE shop title into storage (game file or ROM + its images) and takes its points. Used by the Download button, and to fetch the Switch Emulator automatically before a Switch game. */
+async function shInstall(it){
+    shSay('Downloading\u2026 0%');let blob,patched=false,rom=null;if(!it.zip&&it.sysId&&(EJS_SYS[it.sysId]||it.sysId==='gamecube'||it.sysId==='wii'||it.sysId==='3ds'||it.sysId==='switch'))rom=await shGetRom(it);if(rom){blob=rom.blob}else if(it.zip){blob=await shGetZip(it);patched=true}else{const plain=it.url.replace(/\.gz$/,''),order=it.gz?[plain+'.gz',plain]:[plain,plain+'.gz'];let r=null,used='';for(const u of order){try{const x=await fetch(u);if(x.ok){r=x;used=u;break}}catch(e){}}if(!r)throw new Error('game file not found (HTTP 404)');
+      const total=+r.headers.get('content-length')||it.size||0,rd=r.body.getReader(),ch=[];let got=0;
+      for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;shSay('Downloading\u2026 '+(total?Math.min(99,Math.round(got/total*100))+'%':(got/1048576).toFixed(1)+' MB'))}
+      blob=new Blob(ch);if(used.endsWith('.gz')){shSay('Unpacking\u2026');blob=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob()}}
+      const im=async u=>{try{const x=await fetch(u);return x.ok?await x.blob():null}catch(e){return null}};const tb=await im(it.titleImg),ib=(await im(it.icon))||tb;
+      await shTx('readwrite',st=>st.put({id:it.id,title:it.title,blob,titleBlob:tb,iconBlob:ib,patched,at:Date.now(),sysId:it.sysId,rom:rom?{name:rom.name,sysId:it.sysId,core:it.core,threads:it.threads,webgl2:it.webgl2,bios:it.bios}:null}));
+      shSet(shPts()-it.points);shLog('Downloaded '+it.title+' (-'+it.points+')');await shSync();}
 async function shAct(a,g){
   if(a==='close'){closeShop();return}
   if(a==='back')return shGo(...shBackTo());
@@ -742,20 +755,19 @@ async function shAct(a,g){
   if(a==='get'){const [s,i]=g.split(':'),it=SHOP_CATALOG[s][+i];
     if(expBlocked(it.sysId))return shSay('This needs SharedArrayBuffer (use a server, not file://).');
     if((await shAll()).some(x=>x.id===it.id))return shSay('You already have this title.');
-    if(shPts()<it.points)return shSay('You do not have enough Wii Points.');
+    /* a Switch game needs the Switch Emulator: if it isn't downloaded yet, it is downloaded first, automatically */
+    let emu=null;if(it.sysId==='switch'&&!swIsEmu(it)&&!swFindEm(await shAll())){emu=(SHOP_CATALOG['vc/switch']||[]).find(swIsEmu);if(!emu)return shSay('The Switch Emulator could not be found in the shop.')}
+    const cost=it.points+(emu?emu.points:0),need=(it.size||0)+(emu?(emu.size||0):0);
+    if(shPts()<cost)return shSay('You do not have enough Wii Points.'+(emu?' (The Switch Emulator is downloaded first: '+cost+' Points in total.)':''));
     {let free=Infinity;try{const e=await navigator.storage.estimate();if(e.quota)free=e.quota-(e.usage||0)}catch(e){}
-      if(it.size>0&&free<it.size*1.1){shSay('Out of storage.');return sdStorageFull()}}
-    try{shSay('Downloading\u2026 0%');let blob,patched=false,rom=null;if(!it.zip&&it.sysId&&(EJS_SYS[it.sysId]||it.sysId==='gamecube'||it.sysId==='wii'||it.sysId==='3ds'))rom=await shGetRom(it);if(rom){blob=rom.blob}else if(it.zip){blob=await shGetZip(it);patched=true}else{const plain=it.url.replace(/\.gz$/,''),order=it.gz?[plain+'.gz',plain]:[plain,plain+'.gz'];let r=null,used='';for(const u of order){try{const x=await fetch(u);if(x.ok){r=x;used=u;break}}catch(e){}}if(!r)throw new Error('game file not found (HTTP 404)');
-      const total=+r.headers.get('content-length')||it.size||0,rd=r.body.getReader(),ch=[];let got=0;
-      for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;shSay('Downloading\u2026 '+(total?Math.min(99,Math.round(got/total*100))+'%':(got/1048576).toFixed(1)+' MB'))}
-      blob=new Blob(ch);if(used.endsWith('.gz')){shSay('Unpacking\u2026');blob=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob()}}
-      const im=async u=>{try{const x=await fetch(u);return x.ok?await x.blob():null}catch(e){return null}};const tb=await im(it.titleImg),ib=(await im(it.icon))||tb;
-      await shTx('readwrite',st=>st.put({id:it.id,title:it.title,blob,titleBlob:tb,iconBlob:ib,patched,at:Date.now(),sysId:it.sysId,rom:rom?{name:rom.name,sysId:it.sysId,core:it.core,threads:it.threads,webgl2:it.webgl2,bios:it.bios}:null}));
-      shSet(shPts()-it.points);shLog('Downloaded '+it.title+' (-'+it.points+')');await shSync();
+      if(need>0&&free<need*1.1){shSay('Out of storage.');return sdStorageFull()}}
+    try{
+      if(emu){shSayPre='Step 1 of 2 \u2013 Switch Emulator: ';await shInstall(emu);shSayPre='Step 2 of 2 \u2013 '+it.title+': '}
+      await shInstall(it);shSayPre='';
       const pos=(await shAll()).findIndex(x=>x.id===it.id),toSD=pos>=0&&3+pos>=COLS*PAGES*ROWS;
-      shGo('det',g);setTimeout(()=>shSay(toSD?'Download complete! It is on your SD Card now.':'Download complete! It is on your Wii Menu now.'),30);
+      shGo('det',g);setTimeout(()=>shSay((emu?'Switch Emulator + game downloaded! ':'Download complete! ')+(toSD?'It is on your SD Card now.':'It is on your Wii Menu now.')),30);
       if(toSD)sdFirstWarn(it.title)}
-    catch(e){if(e&&(e.name==='QuotaExceededError'||/quota|storage|space/i.test(e.message||''))){shSay('Out of storage.');sdStorageFull()}else shSay('The download failed ('+e.message+').')}}
+    catch(e){shSayPre='';if(e&&(e.name==='QuotaExceededError'||/quota|storage|space/i.test(e.message||''))){shSay('Out of storage.');sdStorageFull()}else shSay('The download failed ('+e.message+').')}}
 }
 /* Wii hand as a real mouse cursor for downloaded games (open hand, fist while a button is held) */
 let _wc=null;
@@ -1125,7 +1137,7 @@ let ejsPend=null;
 addEventListener('message',e=>{const d=e.data;if(d&&d.wiiEjsReady&&ejsPend&&e.source&&e.source===ejsPend.f.contentWindow)e.source.postMessage({wiiRun:ejsPend.run},'*')});
 let swRomItem=null,swRomDone=false;
 /* Switch games from the shop are only the ROM (split parts). They run in the ONE shared Switch Emulator item, so prod.keys / title.keys / firmware are stored once and never copied per game. */
-async function swRomLaunch(it,w,f,br){const em=(await shAll()).find(x=>x.id==='switch-emulator');
+async function swRomLaunch(it,w,f,br){const em=swFindEm(await shAll());
   if(!em){shGameClose();sdAlert('Switch Emulator',['Download the Switch Emulator from the','Wii Shop Channel first.'],17);return}
   swRomItem=it;swRomDone=false;
   const inj='<script>window.__SW_PLAY='+JSON.stringify(String(it.title||'game')).replace(/</g,'\\u003c')+';addEventListener("message",function(e){var r=e.data&&e.data.wiiSwitchRom;if(!r)return;var n=0,t=setInterval(function(){var i=document.getElementById("nro-file");if(i&&localStorage.getItem("switch-prod-keys")){clearInterval(t);var d=new DataTransfer();d.items.add(r);i.files=d.files;i.dispatchEvent(new Event("change",{bubbles:true}))}else if(++n>900)clearInterval(t)},300)});<\/script>';
@@ -1134,7 +1146,7 @@ async function swRomLaunch(it,w,f,br){const em=(await shAll()).find(x=>x.id==='s
   f.addEventListener('load',()=>{try{f.contentWindow.postMessage({wiiSwitchRom:new File([it.blob],(it.rom&&it.rom.name)||'game.nsp')},'*')}catch(e){}})}
 let shGame=null;
 async function shRun(it,from){
-  if(it.swGame){const em=(await shAll()).find(x=>x.id==='switch-emulator');if(!em){sdAlert('Switch Emulator',['Download the Switch Emulator from the','Wii Shop Channel first.'],17);return}it=Object.assign({},em,{swPlay:it.swName})}
+  if(it.swGame){const em=swFindEm(await shAll());if(!em){sdAlert('Switch Emulator',['Download the Switch Emulator from the','Wii Shop Channel first.'],17);return}it=Object.assign({},em,{swPlay:it.swName})}
   if(expBlocked((it.rom&&it.rom.sysId)||it.sysId)){sdAlert('Experimental',EXP_NO,17);return}
   if(from==='menu'){shOpen=true;sh.replaceChildren();sh.classList.add('on');sh.getBoundingClientRect();sh.classList.add('show')}
   if(shAud)shAud.T.forEach(x=>x.pause());
