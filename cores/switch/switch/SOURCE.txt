@@ -1,0 +1,3 @@
+Switch-Wasm by Tenshii - https://git.tenshii.moe/Tenshii/Switch-Wasm
+Licensed GNU AGPL-3.0-or-later. These are the unmodified built files from
+https://tenshii.moe/Switch-Wasm/ . Source code: see the link above.
