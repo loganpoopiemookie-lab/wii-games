@@ -1,15 +1,15 @@
 {
   "channels": [
-    "update-channel",
-    "mii-editor"
+    "mii-editor",
+    "update-channel"
   ],
   "wiiware": [
     "happy-wheels",
     "majoras-mask",
     "minecraft",
-    "roblox-wii-edition",
+    "ocarina-of-time",
     "oot-mm-randomizer",
-    "ocarina-of-time"
+    "roblox-wii-edition"
   ],
   "virtual-console": {
     "sega-genesis": [
@@ -164,6 +164,7 @@
       "world-of-illusion-starring-mickey-mouse-and-donald-duck",
       "x-men-2-clone-wars"
     ],
+    "ps1": [],
     "nes": [
       "8-eyes",
       "adventure-island",
@@ -1306,13 +1307,14 @@
       "the-legend-of-zelda-the-wind-waker",
       "the-legend-of-zelda-twilight-princess"
     ],
-    "3ds": [
-      "new-super-mario-bros-2"
-    ],
     "wii": [
       "new-super-mario-bros-wii"
     ],
+    "3ds": [
+      "new-super-mario-bros-2"
+    ],
     "switch": [
+      "minecraft",
       "switch-emulator"
     ]
   }

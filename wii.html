@@ -614,7 +614,7 @@ const SHOPIMG={bag:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAADACAYAAA
 /* ===== Wii Shop Channel ===== */
 const SHOP_BASE='https://raw.githubusercontent.com/loganpoopiemookie-lab/wii-games/main';   /* where catalog.json lives (no trailing slash); if you turn on GitHub Pages you can use 'https://loganpoopiemookie-lab.github.io/wii-games' instead */
 /* ===== version check: when a game on the SD Card is launched, compare this file with wii.html in the wii-games repo ===== */
-const WII_BUILD='2026-12-18-switch-b';   /* change this whenever you change the file, so the copy in the repo and the copy people run can be told apart even when the page is opened from a local file */
+const WII_BUILD='2026-12-18-switch-c';   /* change this whenever you change the file, so the copy in the repo and the copy people run can be told apart even when the page is opened from a local file */
 let wiiVerP=null;
 function wiiLatest(){return wiiVerP||(wiiVerP=(async()=>{   /* resolves true when the copy in the repo is NOT exactly this file */
   const r=await fetch(SHOP_BASE+'/wii.html',{cache:'no-cache'});if(!r.ok)throw new Error('no wii.html');const remote=await r.text();
@@ -821,7 +821,7 @@ const EJS_SYS={'n64':['n64','mupen64plus_next'],'ds':['nds','desmume2015'],'nes'
   'gameboy':['gb','gambatte'],'gameboy-color':['gb','gambatte'],'gameboy-advance':['gba','mgba'],'sega-genesis':['segaMD','genesis_plus_gx']};
 /* ROM file extensions tried (in this order) for game/game.<ext>; zip / 7z are tried last */
 const EJS_EXT={'n64':['z64','n64','v64'],'ds':['nds'],'nes':['nes','unf','unif'],'snes':['sfc','smc','fig','swc'],
-  'gameboy':['gb','gbc'],'gameboy-color':['gbc','gb'],'gameboy-advance':['gba'],'sega-genesis':['md','gen','smd','bin'],'gamecube':['rvz','iso','gcm'],'wii':['wbfs','rvz','iso','gcm','wad'],'3ds':['3ds','cci','cxi','3dsx','app','elf']};
+  'gameboy':['gb','gbc'],'gameboy-color':['gbc','gb'],'gameboy-advance':['gba'],'sega-genesis':['md','gen','smd','bin'],'gamecube':['rvz','iso','gcm'],'wii':['wbfs','rvz','iso','gcm','wad'],'3ds':['3ds','cci','cxi','3dsx','app','elf'],'switch':['nsp','xci','nsz','xcz']};
 /* core -> [folders inside cores/ to look in, uses the WebGL2 ("modern") build by default] */
 const EJS_CORE={desmume2015:[['ds'],1],melonds:[['ds'],1],desmume:[['ds'],1],fceumm:[['nes'],0],nestopia:[['nes'],0],gambatte:[['gameboy','gameboy_color','gambatte'],0],
   mgba:[['gameboy_advance'],0],snes9x:[['snes'],0],bsnes:[['snes'],0],mupen64plus_next:[['n64'],1],parallel_n64:[['n64'],0],
@@ -881,7 +881,7 @@ async function shGetRom(it){
   if(found.gz){shSay('Unpacking…');blob=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob()}
   if(/\.zip$/i.test(name)){   /* a zipped ROM: unpack it here (fast, native) instead of inside the emulator; anything odd falls back to the emulator's own unzip */
     try{shSay('Unzipping…');const z=await shUnzip(blob,'',(EJS_EXT[it.sysId]||[]));blob=z.blob;name='game.'+z.ext}catch(e){}}
-  if(gcUseNoSab(it.sysId))await gcNoSabPrepare(shSay);else if(it.sysId==='gamecube'||it.sysId==='wii')await gcPrepare(shSay,it.sysId);else if(it.sysId==='3ds')await tdsPrepare(shSay);else await ejsPrepare(it.sysId,{core:it.core,threads:it.threads,webgl2:it.webgl2},shSay,name.split('.').pop());   /* pre-fetches the core so the game starts offline */
+  if(gcUseNoSab(it.sysId))await gcNoSabPrepare(shSay);else if(it.sysId==='gamecube'||it.sysId==='wii')await gcPrepare(shSay,it.sysId);else if(it.sysId==='3ds')await tdsPrepare(shSay);else if(it.sysId==='switch'){}else await ejsPrepare(it.sysId,{core:it.core,threads:it.threads,webgl2:it.webgl2},shSay,name.split('.').pop());   /* pre-fetches the core so the game starts offline */
   return{blob,name}}
 /* runs INSIDE the game iframe (its source is copied into the page by ejsPage). Waits for the menu to hand over the ROM + files,
    then boots EmulatorJS. EmulatorJS' downloadFile is hooked so cached files are used as they are instead of being fetched. */
@@ -1123,6 +1123,15 @@ async function tdsLaunch(it,w,f,cu){
 /* the game page asks for its files once it is up; the menu answers with a message (works the same from file:// and from a server) */
 let ejsPend=null;
 addEventListener('message',e=>{const d=e.data;if(d&&d.wiiEjsReady&&ejsPend&&e.source&&e.source===ejsPend.f.contentWindow)e.source.postMessage({wiiRun:ejsPend.run},'*')});
+let swRomItem=null,swRomDone=false;
+/* Switch games from the shop are only the ROM (split parts). They run in the ONE shared Switch Emulator item, so prod.keys / title.keys / firmware are stored once and never copied per game. */
+async function swRomLaunch(it,w,f,br){const em=(await shAll()).find(x=>x.id==='switch-emulator');
+  if(!em){shGameClose();sdAlert('Switch Emulator',['Download the Switch Emulator from the','Wii Shop Channel first.'],17);return}
+  swRomItem=it;swRomDone=false;
+  const inj='<script>window.__SW_PLAY='+JSON.stringify(String(it.title||'game')).replace(/</g,'\\u003c')+';addEventListener("message",function(e){var r=e.data&&e.data.wiiSwitchRom;if(!r)return;var n=0,t=setInterval(function(){var i=document.getElementById("nro-file");if(i&&localStorage.getItem("switch-prod-keys")){clearInterval(t);var d=new DataTransfer();d.items.add(r);i.files=d.files;i.dispatchEvent(new Event("change",{bubbles:true}))}else if(++n>900)clearInterval(t)},300)});<\/script>';
+  let h=await em.blob.text();h=h.replace('<!--SWPLAY-->',()=>inj);h=/<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+br):br+h;
+  f.srcdoc=h;w.appendChild(f);
+  f.addEventListener('load',()=>{try{f.contentWindow.postMessage({wiiSwitchRom:new File([it.blob],(it.rom&&it.rom.name)||'game.nsp')},'*')}catch(e){}})}
 let shGame=null;
 async function shRun(it,from){
   if(it.swGame){const em=(await shAll()).find(x=>x.id==='switch-emulator');if(!em){sdAlert('Switch Emulator',['Download the Switch Emulator from the','Wii Shop Channel first.'],17);return}it=Object.assign({},em,{swPlay:it.swName})}
@@ -1131,18 +1140,20 @@ async function shRun(it,from){
   if(shAud)shAud.T.forEach(x=>x.pause());
   const w=shEl(sh,'shgame','');shGame={w,from};document.body.classList.add('gaming');
   const f=document.createElement('iframe');f.setAttribute('allow','autoplay; fullscreen; gamepad; clipboard-write');
-  const cu=await wiiCursor(),br=shBr(cu);if(it.rom&&(it.rom.sysId==='gamecube'||it.rom.sysId==='wii')){gcLaunch(it,w,f)}else if(it.rom&&it.rom.sysId==='3ds'){tdsLaunch(it,w,f,cu)}else if(it.rom){const ld=shEl(w,'','position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:20px Arial,sans-serif;text-align:center;padding:20px;white-space:pre-wrap','Loading emulator\u2026');
+  const cu=await wiiCursor(),br=shBr(cu);if(it.rom&&it.rom.sysId==='switch'){await swRomLaunch(it,w,f,br)}else if(it.rom&&(it.rom.sysId==='gamecube'||it.rom.sysId==='wii')){gcLaunch(it,w,f)}else if(it.rom&&it.rom.sysId==='3ds'){tdsLaunch(it,w,f,cu)}else if(it.rom){const ld=shEl(w,'','position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:20px Arial,sans-serif;text-align:center;padding:20px;white-space:pre-wrap','Loading emulator\u2026');
     try{const P=await ejsPrepare(it.rom.sysId,it.rom,t=>{ld.textContent=t},it.rom.name.split('.').pop());if(!w.isConnected)return;
       console.log('[wii-emulator]',P.plan.core,P.plan.file,{threads:P.plan.threads,webgl2:P.plan.gl2,isolated:P.plan.caps.sab,mode:P.plan.mode});
       ejsPend={f,run:{rom:it.blob,romName:(String(it.id||it.title||'game').replace(/[^A-Za-z0-9._-]+/g,'_')||'game')+'.'+it.rom.name.split('.').pop(),name:it.title,plan:P.plan,files:P.files,base:EJS_BASE,biosUrl:it.rom.bios||''}};
       f.srcdoc=ejsPage(br);w.appendChild(f)}catch(e){ld.textContent='Could not start this game.\n'+(e&&e.message||e)}
   }else if(it.patched){const gb=await shShim(it.blob);if(gb.size>67108864)f.src=URL.createObjectURL(gb.slice(0,gb.size,'text/html'));else f.srcdoc=await gb.text();w.appendChild(f)}else{let h=await it.blob.text();if(it.swPlay)h=h.replace('<!--SWPLAY-->',()=>'<script>window.__SW_PLAY='+JSON.stringify(it.swPlay)+'<\/script>');h=/<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+br):br+h;f.srcdoc=h;w.appendChild(f)}f.addEventListener('load',()=>{f.focus();if(!hmOpen)document.body.classList.add('native')});
   f.addEventListener('mouseenter',()=>{if(!hmOpen)document.body.classList.add('native')});f.addEventListener('mouseleave',()=>document.body.classList.remove('native'))}
-function shGameClose(){if(!shGame)return;const g=shGame;shGame=null;g.w.remove();document.body.classList.remove('native','gaming');if(g.from==='menu')closeShop();else if(shAud)shAud.T[shAud.i].play().catch(()=>{})}
+function shGameClose(){if(!shGame)return;swRomItem=null;const g=shGame;shGame=null;g.w.remove();document.body.classList.remove('native','gaming');if(g.from==='menu')closeShop();else if(shAud)shAud.T[shAud.i].play().catch(()=>{})}
 addEventListener('message',e=>{if(e.data==='wii-home')toggleHome();else if(e.data&&e.data.wiiEjs==='started'&&hmOpen&&e.source)try{e.source.postMessage({wiiPause:true},'*')}catch(x){}});
 /* Switch Emulator: when a game boots, the emulator page sends its name + icon (read from the game's own files); it becomes a tile on the Wii Menu that starts the emulator with that game. Only the name and icon are stored, never the game. */
 addEventListener('message',async e=>{const d=e.data&&e.data.wiiSwitchGame;if(!d||!shGame)return;const fr=shGame.w.querySelector('iframe');if(!fr||e.source!==fr.contentWindow)return;
   const name=String(d.name||'').trim().slice(0,80),m=/^data:(image\/[a-z+.-]+);base64,(.+)$/i.exec(String(d.icon||''));if(!name||!m)return;
+  if(swRomItem){if(swRomDone)return;swRomDone=true;const it0=swRomItem,bn=atob(m[2]),un=new Uint8Array(bn.length);for(let i=0;i<bn.length;i++)un[i]=bn.charCodeAt(i);const b0=new Blob([un],{type:m[1]});
+    try{await shTx('readwrite',st=>st.put(Object.assign({},it0,{title:name,titleBlob:b0,iconBlob:b0})));await shSync()}catch(x){}return}
   const id='swgame:'+(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'game');
   try{if((await shAll()).some(x=>x.id===id))return;const bin=atob(m[2]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const b=new Blob([u],{type:m[1]});
     await shTx('readwrite',st=>st.put({id,title:name,blob:new Blob([]),titleBlob:b,iconBlob:b,patched:false,at:Date.now(),sysId:'switch',rom:null,swGame:true,swName:name}));await shSync()}catch(x){}});
